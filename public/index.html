@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rummy Club</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+      :root {
+        --felt-1: #0c3d2e;
+        --felt-2: #0a2e23;
+        --felt-line: rgba(201, 162, 75, 0.16);
+        --gold: #c9a24b;
+        --gold-bright: #e6c877;
+        --cream: #f7f2e6;
+        --ink: #18231d;
+        --ink-soft: #3c4a41;
+        --red-suit: #a8394a;
+        --danger: #c85a4a;
+        --good: #5fa671;
+        --shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+        --radius-card: 10px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        margin: 0;
+        font-family: 'Inter', sans-serif;
+        color: var(--cream);
+        background: radial-gradient(
+            1200px 700px at 50% -10%,
+            rgba(255, 255, 255, 0.05),
+            transparent 60%
+          ),
+          repeating-linear-gradient(
+            135deg,
+            var(--felt-line) 0 2px,
+            transparent 2px 22px
+          ),
+          linear-gradient(160deg, var(--felt-1), var(--felt-2) 70%);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow-x: hidden;
+      }
+      ::selection {
+        background: var(--gold);
+        color: var(--ink);
+      }
+
+      /* ---------- top bar ---------- */
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 16px 26px;
+        border-bottom: 1px solid rgba(201, 162, 75, 0.25);
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.18), transparent);
+      }
+      .brand {
+        font-family: 'Fraunces', serif;
+        font-weight: 700;
+        font-size: 22px;
+        letter-spacing: 0.3px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand .suit {
+        color: var(--gold-bright);
+        font-size: 20px;
+      }
+      .conn-pill {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11.5px;
+        letter-spacing: 0.4px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(201, 162, 75, 0.35);
+        background: rgba(255, 255, 255, 0.03);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .conn-pill .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--danger);
+        box-shadow: 0 0 8px var(--danger);
+      }
+      .conn-pill.ok .dot {
+        background: var(--good);
+        box-shadow: 0 0 8px var(--good);
+      }
+
+      .stage {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      /* ---------- shared card ui ---------- */
+      .panel {
+        background: linear-gradient(
+          180deg,
+          rgba(247, 242, 230, 0.99),
+          rgba(247, 242, 230, 0.96)
+        );
+        color: var(--ink);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        border: 1px solid rgba(201, 162, 75, 0.5);
+        position: relative;
+      }
+      .panel::before {
+        content: '';
+        position: absolute;
+        inset: 7px;
+        border: 1px solid rgba(24, 35, 29, 0.12);
+        border-radius: 10px;
+        pointer-events: none;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: 'Fraunces', serif;
+        margin: 0 0 4px;
+      }
+      label {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        letter-spacing: 0.3px;
+        text-transform: uppercase;
+      }
+      input[type='text'],
+      input[type='number'],
+      select {
+        width: 100%;
+        font-family: 'Inter', sans-serif;
+        font-size: 15px;
+        padding: 11px 13px;
+        border-radius: 8px;
+        border: 1.5px solid rgba(24, 35, 29, 0.18);
+        background: #fff;
+        color: var(--ink);
+        outline: none;
+        transition: border-color 0.15s;
+      }
+      input:focus,
+      select:focus {
+        border-color: var(--gold);
+      }
+      button {
+        font-family: 'Inter', sans-serif;
+        cursor: pointer;
+        border: none;
+        font-weight: 600;
+        letter-spacing: 0.2px;
+      }
+      .btn {
+        padding: 12px 18px;
+        border-radius: 9px;
+        background: var(--ink);
+        color: var(--cream);
+        font-size: 14.5px;
+        transition: transform 0.12s, opacity 0.12s, box-shadow 0.12s;
+      }
+      .btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      }
+      .btn:active:not(:disabled) {
+        transform: translateY(0);
+      }
+      .btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+      .btn-gold {
+        background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+        color: #241a05;
+      }
+      .btn-outline {
+        background: transparent;
+        color: var(--ink);
+        border: 1.5px solid rgba(24, 35, 29, 0.28);
+      }
+      .btn-danger {
+        background: var(--danger);
+        color: #fff;
+      }
+      .btn-sm {
+        padding: 8px 13px;
+        font-size: 13px;
+        border-radius: 7px;
+      }
+
+      /* ---------- connect screen ---------- */
+      .connect-card {
+        width: 420px;
+        max-width: 92vw;
+        padding: 30px 30px 26px;
+      }
+      .connect-card .eyebrow {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11px;
+        letter-spacing: 1.5px;
+        text-transform: uppercase;
+        color: var(--red-suit);
+        margin-bottom: 6px;
+      }
+      .connect-card h1 {
+        font-size: 30px;
+      }
+      .connect-card p.sub {
+        color: var(--ink-soft);
+        font-size: 14px;
+        margin: 6px 0 22px;
+      }
+      .field {
+        margin-bottom: 16px;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        margin-bottom: 18px;
+        background: rgba(24, 35, 29, 0.06);
+        padding: 4px;
+        border-radius: 10px;
+      }
+      .tab {
+        flex: 1;
+        text-align: center;
+        padding: 9px 0;
+        border-radius: 7px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--ink-soft);
+        background: transparent;
+      }
+      .tab.active {
+        background: var(--ink);
+        color: var(--cream);
+      }
+      .maxp-row {
+        display: flex;
+        gap: 8px;
+      }
+      .maxp-opt {
+        flex: 1;
+        padding: 10px 0;
+        text-align: center;
+        border-radius: 8px;
+        border: 1.5px solid rgba(24, 35, 29, 0.18);
+        background: #fff;
+        font-weight: 700;
+        font-family: 'IBM Plex Mono', monospace;
+        color: var(--ink-soft);
+      }
+      .maxp-opt.active {
+        border-color: var(--gold);
+        background: rgba(201, 162, 75, 0.16);
+        color: var(--ink);
+      }
+      .err-msg {
+        color: var(--danger);
+        font-size: 13px;
+        margin-top: 10px;
+        min-height: 16px;
+        font-weight: 600;
+      }
+
+      /* ---------- lobby screen ---------- */
+      .lobby-card {
+        width: 460px;
+        max-width: 92vw;
+        padding: 30px;
+      }
+      .room-code-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--ink);
+        color: var(--cream);
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin: 14px 0 22px;
+      }
+      .room-code-box .code {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 24px;
+        letter-spacing: 4px;
+        font-weight: 600;
+        color: var(--gold-bright);
+      }
+      .room-code-box .lbl {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: rgba(247, 242, 230, 0.6);
+      }
+      .player-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 11px 4px;
+        border-bottom: 1px solid rgba(24, 35, 29, 0.1);
+        font-size: 14.5px;
+      }
+      .player-row:last-child {
+        border-bottom: none;
+      }
+      .player-row .who {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .avatar-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--gold);
+      }
+      .host-tag {
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        background: rgba(201, 162, 75, 0.22);
+        color: #7a5c15;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-weight: 700;
+      }
+      .empty-slot {
+        color: rgba(24, 35, 29, 0.35);
+        font-style: italic;
+        font-size: 13.5px;
+        padding: 11px 4px;
+      }
+      .lobby-actions {
+        margin-top: 22px;
+        display: flex;
+        gap: 10px;
+      }
+      .waiting-note {
+        font-size: 13px;
+        color: var(--ink-soft);
+        margin-top: 10px;
+        text-align: center;
+      }
+
+      /* ---------- game screen ---------- */
+      .game-wrap {
+        width: 100%;
+        max-width: 1180px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 6px 10px 26px;
+      }
+      .game-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .room-chip {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 12.5px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(201, 162, 75, 0.3);
+        padding: 6px 12px;
+        border-radius: 999px;
+      }
+      .turn-banner {
+        font-family: 'Fraunces', serif;
+        font-size: 17px;
+        font-weight: 600;
+        padding: 8px 18px;
+        border-radius: 999px;
+        background: rgba(201, 162, 75, 0.14);
+        border: 1px solid rgba(201, 162, 75, 0.4);
+        color: var(--gold-bright);
+      }
+      .turn-banner.mine {
+        background: linear-gradient(
+          90deg,
+          rgba(201, 162, 75, 0.35),
+          rgba(201, 162, 75, 0.1)
+        );
+        animation: pulseGlow 1.8s ease-in-out infinite;
+      }
+      @keyframes pulseGlow {
+        0%,
+        100% {
+          box-shadow: 0 0 0 rgba(201, 162, 75, 0);
+        }
+        50% {
+          box-shadow: 0 0 18px rgba(201, 162, 75, 0.35);
+        }
+      }
+
+      .opponents-row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .opp-card {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(201, 162, 75, 0.22);
+        border-radius: 12px;
+        padding: 10px 14px;
+        min-width: 150px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .opp-card.active-turn {
+        border-color: var(--gold-bright);
+        box-shadow: 0 0 0 1px var(--gold-bright) inset;
+      }
+      .opp-card .name {
+        font-weight: 700;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .opp-card .status-tag {
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: var(--gold-bright);
+      }
+      .mini-fan {
+        display: flex;
+      }
+      .mini-fan .mc {
+        width: 16px;
+        height: 22px;
+        background: linear-gradient(160deg, #1f4f3c, #123626);
+        border: 1px solid rgba(201, 162, 75, 0.5);
+        border-radius: 3px;
+        margin-left: -9px;
+      }
+      .mini-fan .mc:first-child {
+        margin-left: 0;
+      }
+
+      .table-area {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 34px;
+        padding: 26px 10px;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(255, 255, 255, 0.05),
+          transparent 70%
+        );
+        border-radius: 20px;
+        border: 1px dashed rgba(201, 162, 75, 0.25);
+        flex-wrap: wrap;
+      }
+      .pile-slot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+      .pile-slot .pile-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: rgba(247, 242, 230, 0.55);
+        font-weight: 600;
+      }
+
+      .card {
+        width: 78px;
+        height: 110px;
+        border-radius: var(--radius-card);
+        background: var(--cream);
+        color: var(--ink);
+        position: relative;
+        box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 7px 8px;
+        user-select: none;
+        font-family: 'IBM Plex Mono', monospace;
+        border: 1px solid rgba(24, 35, 29, 0.15);
+      }
+      .card .corner {
+        font-weight: 700;
+        font-size: 14px;
+        line-height: 1;
+      }
+      .card .corner.bottom {
+        align-self: flex-end;
+        transform: rotate(180deg);
+      }
+      .card .center-suit {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 30px;
+        opacity: 0.9;
+      }
+      .card.red {
+        color: var(--red-suit);
+      }
+      .card.back {
+        background: repeating-linear-gradient(
+          45deg,
+          #1f4f3c 0 6px,
+          #163d2e 6px 12px
+        );
+        border: 1px solid rgba(201, 162, 75, 0.5);
+      }
+      .card.back::after {
+        content: '♣';
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--gold);
+        font-size: 26px;
+        opacity: 0.55;
+      }
+      .card.empty {
+        background: transparent;
+        border: 1.5px dashed rgba(247, 242, 230, 0.35);
+        box-shadow: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(247, 242, 230, 0.4);
+        font-family: 'Inter', sans-serif;
+        font-size: 11px;
+      }
+      .deck-pile {
+        cursor: pointer;
+        transition: transform 0.15s;
+        position: relative;
+      }
+      .deck-pile:hover {
+        transform: translateY(-4px);
+      }
+      .deck-pile .count-badge {
+        position: absolute;
+        bottom: -10px;
+        right: -10px;
+        background: var(--gold);
+        color: #241a05;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 999px;
+        border: 2px solid var(--felt-2);
+      }
+      .discard-pile {
+        cursor: pointer;
+        transition: transform 0.15s;
+      }
+      .discard-pile:hover {
+        transform: translateY(-4px);
+      }
+      .discard-pile[disabled-look='1'] {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .melds-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .melds-section .section-title {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: rgba(247, 242, 230, 0.6);
+        font-weight: 700;
+      }
+      .melds-row {
+        display: flex;
+        gap: 12px;
+        overflow-x: auto;
+        padding: 6px 2px 12px;
+        min-height: 96px;
+      }
+      .meld-group {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1.5px solid rgba(201, 162, 75, 0.3);
+        border-radius: 12px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 140px;
+        flex-shrink: 0;
+        transition: border-color 0.15s, box-shadow 0.15s;
+      }
+      .meld-group.targetable {
+        cursor: pointer;
+        border-color: var(--gold-bright);
+      }
+      .meld-group.targetable:hover {
+        box-shadow: 0 0 0 2px var(--gold-bright) inset;
+      }
+      .meld-group .meld-type {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.7px;
+        color: var(--gold-bright);
+        font-weight: 700;
+      }
+      .meld-cards {
+        display: flex;
+      }
+      .meld-cards .mini-card {
+        width: 34px;
+        height: 48px;
+        border-radius: 5px;
+        background: var(--cream);
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 700;
+        font-family: 'IBM Plex Mono', monospace;
+        margin-left: -14px;
+        border: 1px solid rgba(24, 35, 29, 0.2);
+        box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+      }
+      .meld-cards .mini-card:first-child {
+        margin-left: 0;
+      }
+      .meld-cards .mini-card.red {
+        color: var(--red-suit);
+      }
+      .no-melds {
+        color: rgba(247, 242, 230, 0.35);
+        font-size: 13px;
+        padding: 10px 2px;
+      }
+
+      .hand-section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        align-items: center;
+      }
+      .hand-fan {
+        display: flex;
+        justify-content: center;
+        padding: 22px 0 6px;
+        min-height: 150px;
+        position: relative;
+      }
+      .hand-card-wrap {
+        margin-left: -30px;
+        transition: transform 0.18s ease, margin 0.18s ease;
+      }
+      .hand-card-wrap:first-child {
+        margin-left: 0;
+      }
+      .hand-card-wrap .card {
+        cursor: pointer;
+        transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+      }
+      .hand-card-wrap:hover {
+        z-index: 5;
+      }
+      .hand-card-wrap:hover .card {
+        transform: translateY(-14px) scale(1.04);
+      }
+      .hand-card-wrap.selected {
+        z-index: 6;
+      }
+      .hand-card-wrap.selected .card {
+        transform: translateY(-22px);
+        border-color: var(--gold);
+        box-shadow: 0 0 0 2.5px var(--gold), 0 10px 20px rgba(0, 0, 0, 0.4);
+      }
+
+      .action-bar {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 14px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(201, 162, 75, 0.2);
+        border-radius: 14px;
+      }
+      .hint-strip {
+        text-align: center;
+        font-size: 12.5px;
+        color: rgba(247, 242, 230, 0.55);
+        min-height: 16px;
+      }
+
+      /* ---------- log ---------- */
+      .log-toggle {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 40;
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: var(--gold-bright);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        box-shadow: var(--shadow);
+      }
+      .log-panel {
+        position: fixed;
+        right: 20px;
+        bottom: 76px;
+        width: 300px;
+        max-height: 340px;
+        z-index: 39;
+        background: rgba(12, 25, 20, 0.94);
+        border: 1px solid rgba(201, 162, 75, 0.3);
+        border-radius: 12px;
+        padding: 12px 14px;
+        overflow-y: auto;
+        font-size: 12.5px;
+        display: none;
+        backdrop-filter: blur(6px);
+      }
+      .log-panel.open {
+        display: block;
+      }
+      .log-panel h4 {
+        margin: 0 0 8px;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--gold-bright);
+      }
+      .log-entry {
+        padding: 5px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        color: rgba(247, 242, 230, 0.85);
+        line-height: 1.4;
+      }
+      .log-entry .t {
+        color: rgba(247, 242, 230, 0.4);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 10.5px;
+        margin-right: 5px;
+      }
+
+      /* ---------- modal ---------- */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(4, 12, 9, 0.72);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 50;
+        backdrop-filter: blur(3px);
+      }
+      .modal-backdrop.open {
+        display: flex;
+      }
+      .modal-box {
+        width: 380px;
+        max-width: 90vw;
+        padding: 32px;
+        text-align: center;
+      }
+      .modal-box .trophy {
+        font-size: 44px;
+        margin-bottom: 6px;
+      }
+      .modal-box h2 {
+        font-size: 24px;
+      }
+      .modal-box p {
+        color: var(--ink-soft);
+        font-size: 14px;
+        margin: 8px 0 22px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 640px) {
+        .card {
+          width: 60px;
+          height: 86px;
+          padding: 5px 6px;
+        }
+        .card .corner {
+          font-size: 11px;
+        }
+        .card .center-suit {
+          font-size: 22px;
+        }
+        .hand-card-wrap {
+          margin-left: -24px;
+        }
+        .table-area {
+          gap: 18px;
+          padding: 18px 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="topbar">
+      <div class="brand">
+        <span class="suit">♠</span> Rummy Club <span class="suit">♥</span>
+      </div>
+      <div class="conn-pill" id="connPill">
+        <span class="dot"></span><span id="connText">Offline</span>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <!-- CONNECT SCREEN -->
+      <div class="panel connect-card" id="screen-connect">
+        <div class="eyebrow">Draw · Meld · Discard</div>
+        <h1>Take a seat</h1>
+        <p class="sub">
+          Connect to a table and start a hand of Rummy with friends.
+        </p>
+
+        <div class="field">
+          <label for="serverUrl">Server address</label>
+          <input
+            type="text"
+            id="serverUrl"
+            value="http://localhost:8080"
+            placeholder="http://localhost:8080"
+          />
+        </div>
+        <div class="field">
+          <label for="userName">Your name</label>
+          <input
+            type="text"
+            id="userName"
+            placeholder="e.g. Sana"
+            maxlength="18"
+          />
+        </div>
+
+        <div class="tabs">
+          <button class="tab active" id="tabCreate" type="button">
+            Create table
+          </button>
+          <button class="tab" id="tabJoin" type="button">Join table</button>
+        </div>
+
+        <div id="createFields">
+          <div class="field">
+            <label>Players at the table</label>
+            <div class="maxp-row" id="maxpRow">
+              <div class="maxp-opt" data-v="2">2</div>
+              <div class="maxp-opt active" data-v="3">3</div>
+              <div class="maxp-opt" data-v="4">4</div>
+            </div>
+          </div>
+        </div>
+        <div id="joinFields" class="hidden">
+          <div class="field">
+            <label for="roomCodeInput">Room code</label>
+            <input
+              type="text"
+              id="roomCodeInput"
+              placeholder="e.g. a1b2c3"
+              maxlength="8"
+              style="
+                text-transform: lowercase;
+                letter-spacing: 2px;
+                font-family: 'IBM Plex Mono', monospace;
+              "
+            />
+          </div>
+        </div>
+
+        <button class="btn btn-gold" id="enterBtn" style="width: 100%">
+          Enter table
+        </button>
+        <div class="err-msg" id="connectErr"></div>
+      </div>
+
+      <!-- LOBBY SCREEN -->
+      <div class="panel lobby-card hidden" id="screen-lobby">
+        <h2 id="lobbyTitle">Waiting room</h2>
+        <p
+          class="sub"
+          style="color: var(--ink-soft); font-size: 13.5px; margin: 4px 0 0"
+        >
+          Share the code below so others can join.
+        </p>
+        <div class="room-code-box">
+          <div>
+            <div class="lbl">Room code</div>
+            <div class="code" id="lobbyRoomCode">------</div>
+          </div>
+          <button class="btn-sm btn-outline" id="copyCodeBtn">Copy</button>
+        </div>
+        <div id="lobbyPlayers"></div>
+        <div class="lobby-actions">
+          <button
+            class="btn btn-gold"
+            id="startGameBtn"
+            style="flex: 1"
+            disabled
+          >
+            Start game
+          </button>
+        </div>
+        <div class="waiting-note" id="lobbyWaitingNote">
+          Waiting for the host to start&hellip;
+        </div>
+        <div class="err-msg" id="lobbyErr"></div>
+      </div>
+
+      <!-- GAME SCREEN -->
+      <div class="game-wrap hidden" id="screen-game">
+        <div class="game-topbar">
+          <div class="room-chip">
+            Room <span id="gameRoomCode">------</span>
+          </div>
+          <div class="turn-banner" id="turnBanner">Waiting&hellip;</div>
+        </div>
+
+        <div class="opponents-row" id="opponentsRow"></div>
+
+        <div class="table-area">
+          <div class="pile-slot">
+            <div class="pile-label">Deck</div>
+            <div class="card back deck-pile" id="deckPile" title="Draw a card">
+              <span class="count-badge" id="deckCount">52</span>
+            </div>
+          </div>
+          <div class="pile-slot">
+            <div class="pile-label">Discard pile</div>
+            <div id="discardPileWrap"><div class="card empty">empty</div></div>
+          </div>
+        </div>
+
+        <div class="melds-section">
+          <div class="section-title">Melds on the table</div>
+          <div class="melds-row" id="meldsRow">
+            <div class="no-melds">
+              No melds yet — be the first to lay one down.
+            </div>
+          </div>
+        </div>
+
+        <div class="hand-section">
+          <div
+            class="section-title"
+            style="
+              align-self: center;
+              color: rgba(247, 242, 230, 0.6);
+              font-size: 12px;
+              letter-spacing: 1px;
+              text-transform: uppercase;
+              font-weight: 700;
+            "
+          >
+            Your hand
+          </div>
+          <div class="hand-fan" id="handFan"></div>
+          <div class="action-bar">
+            <button class="btn btn-outline" id="drawDeckBtn">
+              Draw from deck
+            </button>
+            <button class="btn btn-outline" id="drawDiscardBtn">
+              Draw from discard
+            </button>
+            <button class="btn btn-gold" id="discardBtn">
+              Discard selected
+            </button>
+            <button class="btn btn-gold" id="meldBtn">
+              Lay meld (3+ selected)
+            </button>
+            <button class="btn btn-outline" id="addMeldBtn">
+              Add card to a meld
+            </button>
+          </div>
+          <div class="hint-strip" id="hintStrip"></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="log-toggle" id="logToggle">✎</button>
+    <div class="log-panel" id="logPanel">
+      <h4>Table events</h4>
+      <div id="logList"></div>
+    </div>
+
+    <div class="modal-backdrop" id="winModal">
+      <div class="panel modal-box">
+        <div class="trophy">🏆</div>
+        <h2 id="winTitle">Round won</h2>
+        <p id="winSub">Someone cleared their hand.</p>
+        <button class="btn btn-gold" id="winCloseBtn" style="width: 100%">
+          Back to entrance
+        </button>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // ---------------- state ----------------
+        const S = {
+          socket: null,
+          userName: '',
+          roomId: null,
+          myId: null,
+          isHost: false,
+          maxPlayers: 3,
+          mode: 'create', // create | join
+          lobbyPlayers: [],
+          started: false,
+          myCards: [],
+          selected: new Set(),
+          meld: [],
+          pileTopCard: null,
+          deckRemaining: 52,
+          currentTurnId: null,
+          hasDrawn: false,
+          addToMeldMode: false,
+          opponentCounts: {}, // socketId -> estimated card count
+          turnDrawObserved: false,
+          lastMeldTotal: 0,
+        };
+
+        // ---------------- helpers ----------------
+        const $ = (id) => document.getElementById(id);
+        function isRedSuit(s) {
+          return s === '♥' || s === '♦';
+        }
+        function splitCard(card) {
+          const suit = card.slice(-1);
+          const value = card.slice(0, -1);
+          return { suit, value };
+        }
+        function log(msg) {
+          const list = $('logList');
+          const row = document.createElement('div');
+          row.className = 'log-entry';
+          const time = new Date().toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          });
+          row.innerHTML = `<span class="t">${time}</span>${msg}`;
+          list.prepend(row);
+          while (list.children.length > 60) list.removeChild(list.lastChild);
+        }
+        function setConn(ok, text) {
+          $('connPill').classList.toggle('ok', ok);
+          $('connText').textContent = text;
+        }
+        function showScreen(name) {
+          ['connect', 'lobby', 'game'].forEach((n) => {
+            $('screen-' + n).classList.toggle('hidden', n !== name);
+          });
+        }
+        function playerName(id) {
+          const p = S.lobbyPlayers.find((p) => p.socketId === id);
+          return p ? p.userName : 'Someone';
+        }
+
+        // ---------------- card rendering ----------------
+        function buildCardEl(card, { small = false } = {}) {
+          const { suit, value } = splitCard(card);
+          const el = document.createElement('div');
+          el.className = 'card' + (isRedSuit(suit) ? ' red' : '');
+          el.innerHTML = `
+      <div class="corner">${value}<br>${suit}</div>
+      <div class="center-suit">${suit}</div>
+      <div class="corner bottom">${value}<br>${suit}</div>
+    `;
+          return el;
+        }
+        function buildMiniCardEl(card) {
+          const { suit, value } = splitCard(card);
+          const el = document.createElement('div');
+          el.className = 'mini-card' + (isRedSuit(suit) ? ' red' : '');
+          el.textContent = value + suit;
+          return el;
+        }
+
+        // ---------------- connect screen wiring ----------------
+        $('tabCreate').onclick = () => setMode('create');
+        $('tabJoin').onclick = () => setMode('join');
+        function setMode(m) {
+          S.mode = m;
+          $('tabCreate').classList.toggle('active', m === 'create');
+          $('tabJoin').classList.toggle('active', m === 'join');
+          $('createFields').classList.toggle('hidden', m !== 'create');
+          $('joinFields').classList.toggle('hidden', m !== 'join');
+          $('connectErr').textContent = '';
+        }
+        $('maxpRow').addEventListener('click', (e) => {
+          const opt = e.target.closest('.maxp-opt');
+          if (!opt) return;
+          [...$('maxpRow').children].forEach((c) =>
+            c.classList.remove('active')
+          );
+          opt.classList.add('active');
+          S.maxPlayers = parseInt(opt.dataset.v, 10);
+        });
+
+        $('enterBtn').onclick = () => {
+          const url = $('serverUrl').value.trim();
+          const name = $('userName').value.trim();
+          $('connectErr').textContent = '';
+          if (!url) {
+            $('connectErr').textContent = 'Enter a server address.';
+            return;
+          }
+          if (!name) {
+            $('connectErr').textContent = 'Enter your name.';
+            return;
+          }
+          if (S.mode === 'join' && !$('roomCodeInput').value.trim()) {
+            $('connectErr').textContent = 'Enter a room code to join.';
+            return;
+          }
+          S.userName = name;
+          connectAndEnter(url);
+        };
+
+        function connectAndEnter(url) {
+          $('enterBtn').disabled = true;
+          $('enterBtn').textContent = 'Connecting…';
+          setConn(false, 'Connecting…');
+
+          if (S.socket) {
+            S.socket.disconnect();
+          }
+          let socket;
+          try {
+            socket = io(url, {
+              transports: ['websocket', 'polling'],
+              reconnectionAttempts: 3,
+              timeout: 6000,
+            });
+          } catch (e) {
+            $('connectErr').textContent = 'Could not reach that address.';
+            $('enterBtn').disabled = false;
+            $('enterBtn').textContent = 'Enter table';
+            return;
+          }
+          S.socket = socket;
+
+          const failTimer = setTimeout(() => {
+            if (!socket.connected) {
+              $('connectErr').textContent =
+                'Connection timed out. Check the server address.';
+              $('enterBtn').disabled = false;
+              $('enterBtn').textContent = 'Enter table';
+              setConn(false, 'Offline');
+              socket.disconnect();
+            }
+          }, 7000);
+
+          socket.on('connect', () => {
+            clearTimeout(failTimer);
+            S.myId = socket.id;
+            setConn(true, 'Connected');
+            $('enterBtn').disabled = false;
+            $('enterBtn').textContent = 'Enter table';
+            log('Connected to server.');
+
+            if (S.mode === 'create') {
+              socket.emit('create-room', {
+                userName: S.userName,
+                maxPlayers: S.maxPlayers,
+              });
+            } else {
+              const code = $('roomCodeInput').value.trim().toLowerCase();
+              S.roomId = code;
+              socket.emit('join-room', { roomId: code, userName: S.userName });
+            }
+          });
+
+          socket.on('connect_error', () => {
+            clearTimeout(failTimer);
+            $('connectErr').textContent =
+              'Could not connect. Check the address and try again.';
+            $('enterBtn').disabled = false;
+            $('enterBtn').textContent = 'Enter table';
+            setConn(false, 'Offline');
+          });
+
+          socket.on('disconnect', () => {
+            setConn(false, 'Disconnected');
+            log('Disconnected from server.');
+          });
+
+          registerGameListeners(socket);
+        }
+
+        // ---------------- lobby screen wiring ----------------
+        $('copyCodeBtn').onclick = () => {
+          navigator.clipboard?.writeText(S.roomId || '').catch(() => {});
+          $('copyCodeBtn').textContent = 'Copied';
+          setTimeout(() => {
+            $('copyCodeBtn').textContent = 'Copy';
+          }, 1200);
+        };
+        $('startGameBtn').onclick = () => {
+          S.socket.emit('start-game');
+        };
+
+        function renderLobby() {
+          $('lobbyRoomCode').textContent = S.roomId || '------';
+          $('gameRoomCode').textContent = S.roomId || '------';
+          const wrap = $('lobbyPlayers');
+          wrap.innerHTML = '';
+          S.lobbyPlayers.forEach((p) => {
+            const row = document.createElement('div');
+            row.className = 'player-row';
+            row.innerHTML = `<div class="who"><span class="avatar-dot"></span>${escapeHtml(
+              p.userName
+            )}${p.socketId === S.myId ? ' (you)' : ''}</div>`;
+            if (p.isHost) {
+              const tag = document.createElement('span');
+              tag.className = 'host-tag';
+              tag.textContent = 'Host';
+              row.appendChild(tag);
+            }
+            wrap.appendChild(row);
+          });
+          for (let i = S.lobbyPlayers.length; i < S.maxPlayers; i++) {
+            const row = document.createElement('div');
+            row.className = 'empty-slot';
+            row.textContent = 'Empty seat';
+            wrap.appendChild(row);
+          }
+          const me = S.lobbyPlayers.find((p) => p.socketId === S.myId);
+          S.isHost = !!(me && me.isHost);
+          const full = S.lobbyPlayers.length === S.maxPlayers;
+          $('startGameBtn').disabled = !(S.isHost && full);
+          $('startGameBtn').classList.toggle('hidden', !S.isHost);
+          $('lobbyWaitingNote').textContent = S.isHost
+            ? full
+              ? 'Everyone is seated — start when ready.'
+              : `Waiting for players (${S.lobbyPlayers.length}/${S.maxPlayers})…`
+            : full
+            ? 'Waiting for the host to start…'
+            : `Waiting for players (${S.lobbyPlayers.length}/${S.maxPlayers})…`;
+          $('lobbyTitle').textContent = `Table of ${S.maxPlayers}`;
+        }
+
+        function escapeHtml(s) {
+          return String(s).replace(
+            /[&<>"']/g,
+            (c) =>
+              ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+              }[c])
+          );
+        }
+
+        // ---------------- game screen wiring ----------------
+        $('deckPile').onclick = () => {
+          if (!canDraw()) return;
+          S.socket.emit('draw-from-deck');
+        };
+        $('discardPileWrap').addEventListener('click', (e) => {
+          if (!e.target.closest('.discard-pile')) return;
+          if (!canDraw() || !S.pileTopCard) return;
+          S.socket.emit('draw-from-discard');
+        });
+        $('drawDeckBtn').onclick = () => {
+          if (canDraw()) S.socket.emit('draw-from-deck');
+        };
+        $('drawDiscardBtn').onclick = () => {
+          if (canDraw() && S.pileTopCard) S.socket.emit('draw-from-discard');
+        };
+        $('discardBtn').onclick = () => {
+          if (S.selected.size !== 1) return;
+          const card = [...S.selected][0];
+          S.socket.emit('discard-card', { card });
+        };
+        $('meldBtn').onclick = () => {
+          if (S.selected.size < 3) return;
+          S.socket.emit('create-meld', [...S.selected]);
+        };
+        $('addMeldBtn').onclick = () => {
+          if (S.selected.size !== 1) {
+            $('hintStrip').textContent =
+              'Select exactly one card first, then click this again.';
+            return;
+          }
+          S.addToMeldMode = !S.addToMeldMode;
+          renderMelds();
+          $('hintStrip').textContent = S.addToMeldMode
+            ? 'Now click the meld you want to add this card to.'
+            : '';
+        };
+
+        function canDraw() {
+          return S.started && S.currentTurnId === S.myId && !S.hasDrawn;
+        }
+
+        function renderTurnBanner() {
+          const mine = S.currentTurnId === S.myId;
+          const banner = $('turnBanner');
+          if (!S.started) {
+            banner.textContent = 'Waiting for the game to start…';
+            banner.classList.remove('mine');
+          } else if (mine) {
+            banner.textContent = S.hasDrawn
+              ? 'Your turn — discard or meld'
+              : 'Your turn — draw a card';
+            banner.classList.add('mine');
+          } else {
+            banner.textContent = `${playerName(S.currentTurnId)}'s turn`;
+            banner.classList.remove('mine');
+          }
+        }
+
+        function renderPiles() {
+          $('deckCount').textContent = S.deckRemaining;
+          $('deckPile').style.opacity = canDraw() ? '1' : '0.75';
+          const wrap = $('discardPileWrap');
+          wrap.innerHTML = '';
+          if (S.pileTopCard) {
+            const el = buildCardEl(S.pileTopCard);
+            el.classList.add('discard-pile');
+            if (!canDraw()) el.setAttribute('disabled-look', '1');
+            wrap.appendChild(el);
+          } else {
+            const el = document.createElement('div');
+            el.className = 'card empty discard-pile';
+            el.textContent = 'empty';
+            wrap.appendChild(el);
+          }
+        }
+
+        function renderOpponents() {
+          const row = $('opponentsRow');
+          row.innerHTML = '';
+          S.lobbyPlayers
+            .filter((p) => p.socketId !== S.myId)
+            .forEach((p) => {
+              const count = S.opponentCounts[p.socketId] ?? 0;
+              const div = document.createElement('div');
+              div.className =
+                'opp-card' +
+                (S.currentTurnId === p.socketId ? ' active-turn' : '');
+              const fan = Array.from({ length: Math.min(count, 12) })
+                .map(() => '<div class="mc"></div>')
+                .join('');
+              div.innerHTML = `
+        <div class="name">${escapeHtml(p.userName)}${
+                p.isHost ? ' ⭐' : ''
+              }</div>
+        <div class="mini-fan">${fan}</div>
+        <div class="status-tag">${count} card${count === 1 ? '' : 's'}${
+                p.status === 'winner' ? ' · winner' : ''
+              }</div>
+      `;
+              row.appendChild(div);
+            });
+        }
+
+        function renderMelds() {
+          const wrap = $('meldsRow');
+          wrap.innerHTML = '';
+          if (!S.meld || S.meld.length === 0) {
+            wrap.innerHTML =
+              '<div class="no-melds">No melds yet — be the first to lay one down.</div>';
+            return;
+          }
+          S.meld.forEach((m, idx) => {
+            const group = document.createElement('div');
+            const targetable =
+              S.addToMeldMode &&
+              S.currentTurnId === S.myId &&
+              S.hasDrawn &&
+              S.selected.size === 1;
+            group.className = 'meld-group' + (targetable ? ' targetable' : '');
+            const cardsWrap = document.createElement('div');
+            cardsWrap.className = 'meld-cards';
+            m.cards.forEach((c) => cardsWrap.appendChild(buildMiniCardEl(c)));
+            group.innerHTML = `<div class="meld-type">${m.type} · ${playerName(
+              m.playerId
+            )}</div>`;
+            group.appendChild(cardsWrap);
+            if (targetable) {
+              group.onclick = () => {
+                const card = [...S.selected][0];
+                S.socket.emit('add-to-meld', { meldIndex: idx, card });
+                S.addToMeldMode = false;
+              };
+            }
+            wrap.appendChild(group);
+          });
+        }
+
+        function renderHand() {
+          const fan = $('handFan');
+          fan.innerHTML = '';
+          const n = S.myCards.length;
+          S.myCards.forEach((card, i) => {
+            const wrap = document.createElement('div');
+            wrap.className =
+              'hand-card-wrap' + (S.selected.has(card) ? ' selected' : '');
+            const mid = (n - 1) / 2;
+            const rot = (i - mid) * 4;
+            const lift = -Math.abs(i - mid) * 3;
+            wrap.style.transform = `rotate(${rot}deg) translateY(${lift}px)`;
+            wrap.style.transformOrigin = 'bottom center';
+            const cardEl = buildCardEl(card);
+            wrap.appendChild(cardEl);
+            wrap.onclick = () => {
+              if (S.selected.has(card)) S.selected.delete(card);
+              else S.selected.add(card);
+              renderAll();
+            };
+            fan.appendChild(wrap);
+          });
+        }
+
+        function renderActionBar() {
+          const myTurn = S.started && S.currentTurnId === S.myId;
+          $('drawDeckBtn').disabled = !(myTurn && !S.hasDrawn);
+          $('drawDiscardBtn').disabled = !(
+            myTurn &&
+            !S.hasDrawn &&
+            S.pileTopCard
+          );
+          $('discardBtn').disabled = !(
+            myTurn &&
+            S.hasDrawn &&
+            S.selected.size === 1
+          );
+          $('meldBtn').disabled = !(
+            myTurn &&
+            S.hasDrawn &&
+            S.selected.size >= 3
+          );
+          $('addMeldBtn').disabled = !(
+            myTurn &&
+            S.hasDrawn &&
+            S.meld.length > 0
+          );
+          $('addMeldBtn').classList.toggle('btn-gold', S.addToMeldMode);
+          $('addMeldBtn').classList.toggle('btn-outline', !S.addToMeldMode);
+        }
+
+        function renderAll() {
+          renderTurnBanner();
+          renderPiles();
+          renderOpponents();
+          renderMelds();
+          renderHand();
+          renderActionBar();
+        }
+
+        // ---------------- socket event wiring ----------------
+        function registerGameListeners(socket) {
+          socket.on('invalid-max-players', (msg) => {
+            $('connectErr').textContent = msg || 'Choose 2, 3 or 4 players.';
+          });
+
+          socket.on('room-created', (roomId) => {
+            S.roomId = roomId;
+            log(`Table created — code <b>${roomId}</b>.`);
+            showScreen('lobby');
+          });
+
+          socket.on('players-updated', (players) => {
+            S.lobbyPlayers = players;
+            if (!S.started) renderLobby();
+            else renderOpponents();
+          });
+
+          socket.on('room-joined', (players) => {
+            S.lobbyPlayers = players;
+            showScreen('lobby');
+            renderLobby();
+            log('Joined the table.');
+          });
+
+          socket.on('game-already-started', () => {
+            $('lobbyErr').textContent = 'The game has already started.';
+          });
+
+          socket.on('game-started', () => {
+            S.started = true;
+            S.deckRemaining =
+              S.lobbyPlayers.length * (S.lobbyPlayers.length === 2 ? 10 : 7) ===
+              0
+                ? 52
+                : 52; // top-level reset below via deck-updated
+            const dealt = S.lobbyPlayers.length === 2 ? 10 : 7;
+            S.opponentCounts = {};
+            S.lobbyPlayers.forEach((p) => {
+              if (p.socketId !== S.myId) S.opponentCounts[p.socketId] = dealt;
+            });
+            S.deckRemaining = 52 - dealt * S.lobbyPlayers.length - 1;
+            S.meld = [];
+            S.lastMeldTotal = 0;
+            showScreen('game');
+            log('The game has started.');
+          });
+
+          socket.on('your-cards', (cards) => {
+            S.myCards = cards.slice();
+            S.selected.clear();
+            renderAll();
+          });
+
+          socket.on('your-turn', () => {
+            S.currentTurnId = S.myId;
+            S.hasDrawn = false;
+            S.turnDrawObserved = false;
+            S.selected.clear();
+            S.addToMeldMode = false;
+            renderAll();
+            $('hintStrip').textContent = '';
+          });
+
+          socket.on('turn-changed', ({ playerId, userName }) => {
+            S.currentTurnId = playerId;
+            S.turnDrawObserved = false;
+            if (playerId !== S.myId) {
+              S.hasDrawn = false;
+              S.selected.clear();
+              S.addToMeldMode = false;
+            }
+            renderAll();
+            log(`It's now <b>${escapeHtml(userName)}</b>'s turn.`);
+          });
+
+          socket.on('not-your-turn', () => {
+            $('hintStrip').textContent = "It isn't your turn yet.";
+          });
+          socket.on('already-drawn', () => {
+            $('hintStrip').textContent = "You've already drawn this turn.";
+          });
+          socket.on('cannot-draw', () => {
+            $('hintStrip').textContent = 'No cards left to draw.';
+          });
+          socket.on('cannot-draw-from-discard', () => {
+            $('hintStrip').textContent = 'The discard pile is empty.';
+          });
+          socket.on('game-not-started', () => {
+            $('hintStrip').textContent = "The game hasn't started yet.";
+          });
+          socket.on('must-draw-first', () => {
+            $('hintStrip').textContent =
+              'Draw a card before you discard or meld.';
+          });
+          socket.on('cannot-discard-drawn-card', () => {
+            $('hintStrip').textContent =
+              "You can't discard the card you just drew from the pile.";
+          });
+          socket.on('card-not-in-hand', () => {
+            $('hintStrip').textContent = "That card isn't in your hand.";
+          });
+          socket.on('invalid-meld', (msg) => {
+            $('hintStrip').textContent = msg || "That's not a valid meld.";
+          });
+          socket.on('meld-not-found', () => {
+            $('hintStrip').textContent = 'That meld no longer exists.';
+          });
+
+          socket.on('card-drawn', (card) => {
+            S.myCards.push(card);
+            S.hasDrawn = true;
+            S.turnDrawObserved = true;
+            renderAll();
+            log(`You drew a card from the deck.`);
+          });
+
+          socket.on('card-drawn-from-discard', (card) => {
+            S.myCards.push(card);
+            S.hasDrawn = true;
+            S.turnDrawObserved = true;
+            renderAll();
+            log(
+              `You picked up <b>${escapeHtml(card)}</b> from the discard pile.`
+            );
+          });
+
+          socket.on('deck-updated', ({ remainingCards }) => {
+            S.deckRemaining = remainingCards;
+            if (
+              S.currentTurnId &&
+              S.currentTurnId !== S.myId &&
+              !S.turnDrawObserved
+            ) {
+              S.opponentCounts[S.currentTurnId] =
+                (S.opponentCounts[S.currentTurnId] || 0) + 1;
+              S.turnDrawObserved = true;
+            }
+            renderAll();
+          });
+
+          socket.on('discard-pile-updated', ({ topCard }) => {
+            const wasEmpty = S.pileTopCard === null;
+            S.pileTopCard = topCard || null;
+            if (
+              S.currentTurnId &&
+              S.currentTurnId !== S.myId &&
+              !S.turnDrawObserved
+            ) {
+              S.opponentCounts[S.currentTurnId] =
+                (S.opponentCounts[S.currentTurnId] || 0) + 1;
+              S.turnDrawObserved = true;
+            }
+            renderAll();
+          });
+
+          socket.on('card-discarded', ({ playerId, card }) => {
+            if (playerId === S.myId) {
+              const idx = S.myCards.indexOf(card);
+              if (idx !== -1) S.myCards.splice(idx, 1);
+              S.selected.clear();
+              S.hasDrawn = false;
+            } else {
+              S.opponentCounts[playerId] = Math.max(
+                0,
+                (S.opponentCounts[playerId] || 1) - 1
+              );
+            }
+            renderAll();
+            log(
+              `${
+                playerId === S.myId
+                  ? 'You'
+                  : '<b>' + escapeHtml(playerName(playerId)) + '</b>'
+              } discarded ${escapeHtml(card)}.`
+            );
+          });
+
+          socket.on('round-won', ({ playerId, userName }) => {
+            $('winTitle').textContent =
+              playerId === S.myId ? 'You won the round!' : 'Round over';
+            $('winSub').textContent = `${userName} cleared their hand first.`;
+            $('winModal').classList.add('open');
+            log(`<b>${escapeHtml(userName)}</b> won the round.`);
+          });
+
+          socket.on('meld-created', ({ cards, type }) => {
+            cards.forEach((c) => {
+              const idx = S.myCards.indexOf(c);
+              if (idx !== -1) S.myCards.splice(idx, 1);
+            });
+            S.selected.clear();
+            renderAll();
+            log(`You laid down a ${type}.`);
+          });
+
+          socket.on('meld-updated', (meld) => {
+            const newTotal = meld.reduce((sum, m) => sum + m.cards.length, 0);
+            const delta = newTotal - S.lastMeldTotal;
+            if (delta > 0 && S.currentTurnId && S.currentTurnId !== S.myId) {
+              S.opponentCounts[S.currentTurnId] = Math.max(
+                0,
+                (S.opponentCounts[S.currentTurnId] || 0) - delta
+              );
+            }
+            S.lastMeldTotal = newTotal;
+            S.meld = meld;
+            renderAll();
+          });
+
+          socket.on('card-added-to-meld', () => {
+            S.selected.clear();
+            renderAll();
+          });
+
+          socket.on('player-disconnected', ({ userName, players }) => {
+            S.lobbyPlayers = players;
+            log(`<b>${escapeHtml(userName)}</b> left the table.`);
+            if (!S.started) renderLobby();
+            else renderAll();
+          });
+
+          socket.on('game-ended', ({ reason, winner }) => {
+            $('winTitle').textContent = 'Game ended';
+            $('winSub').textContent = winner
+              ? `${winner.userName} wins — not enough players remained.`
+              : 'The game ended.';
+            $('winModal').classList.add('open');
+            log(`Game ended: ${reason}.`);
+          });
+        }
+
+        // ---------------- winner modal ----------------
+        $('winCloseBtn').onclick = () => {
+          $('winModal').classList.remove('open');
+          location.reload();
+        };
+
+        // ---------------- log panel toggle ----------------
+        $('logToggle').onclick = () => {
+          $('logPanel').classList.toggle('open');
+        };
+
+        setMode('create');
+      })();
+    </script>
+  </body>
+</html>
